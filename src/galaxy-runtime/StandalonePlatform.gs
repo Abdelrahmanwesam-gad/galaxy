@@ -35,6 +35,7 @@ internal unsafe sealed class ProcessSignals : IDisposable {
     private let completed TaskCompletionSource[int64] = TaskCompletionSource[int64](TaskCreationOptions.RunContinuationsAsynchronously)
     private let closeArrived TaskCompletionSource = TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
     private var closeCutoff ShutdownCutoff?
+    private var closeCleanup Action?
     private var requested int32
     internal prop Requested bool -> Volatile.Read(in requested) != 0
     internal prop CloseCutoff ShutdownCutoff? -> Volatile.Read(in closeCutoff)
@@ -78,7 +79,8 @@ internal unsafe sealed class ProcessSignals : IDisposable {
         let cutoff = Interlocked.CompareExchange(ref closeCutoff, candidate, nil) ?? candidate
         Volatile.Write(ref requested, 1)
         let _ = closeArrived.TrySetResult()
-        let _ = WaitForShutdown(cutoff.Started)
+        // Close can arrive after the supervisor's cutoff check, so clean up before returning too.
+        if WaitForShutdown(cutoff.Started) { Volatile.Read(in closeCleanup)?.Invoke() }
         return 1
     }
 
@@ -89,6 +91,8 @@ internal unsafe sealed class ProcessSignals : IDisposable {
         let milliseconds = int32(Math.Max(0.0, Math.Ceiling(remaining.TotalMilliseconds)))
         return completed.Task.Wait(milliseconds)
     }
+
+    internal func SetCloseCleanup(cleanup Action) { Volatile.Write(ref closeCleanup, cleanup) }
 
     internal func CompleteShutdown() { let _ = completed.TrySetResult(clock.GetTimestamp()) }
 

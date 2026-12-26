@@ -102,6 +102,11 @@ internal shared class WrapperProbe {
         let completesCleanly = synthetic && !Fails("hung-session") && !CloseDuringHostShutdown()
         if completesCleanly { Stage("shutdown-complete") }
         signals.CompleteShutdown()
+        if Fails("late-close") {
+            let _ = signals.RequestConsoleSignal(2U)
+            // Windows can terminate the process as soon as the Close callback returns.
+            StandalonePlatform.ExitImmediately(0)
+        }
         // The synthetic callback must be observable before the child exits.
         if synthetic { closeReturned.Wait() }
         if completesCleanly {

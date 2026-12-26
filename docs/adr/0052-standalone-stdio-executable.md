@@ -104,8 +104,10 @@ for teardown. A phase succeeds only if its completion timestamp precedes
 that cutoff, regardless of notification order. Windows can terminate the
 process on callback return, so cleanup after Close is bounded, not
 guaranteed. On the Close path, the supervisor attempts startup temporary
-directory cleanup before signaling completion. Other paths keep
-scope-based cleanup, so it does not delay a reply-deadline failure exit.
+directory cleanup before signaling completion. A Close handler that sees
+completion before its deadline also performs or waits for that cleanup,
+which covers a Close that arrives after the supervisor's check. Other paths
+keep scope-based cleanup, so it does not delay a reply-deadline failure exit.
 Ctrl-C and Ctrl-Break still return immediately and do not impose a Close
 deadline.
 

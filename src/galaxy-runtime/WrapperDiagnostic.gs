@@ -196,6 +196,7 @@ internal shared class WrapperCommand {
             return Report(WrapperStartupEnvironment.Diagnostic(settingsFailure.Value), stderr)
         }
         using let startupTemp = temp!!
+        signals.SetCloseCleanup(() -> { startupTemp.Dispose() })
         let startupOverlay = startupEnvironment!!
         parsed.StartupEnvironmentOverlay = startupOverlay
         let supervisorLaunch = if supervisor == nil { nil }

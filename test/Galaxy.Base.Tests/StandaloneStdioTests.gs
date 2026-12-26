@@ -398,6 +398,16 @@ public class StandaloneStdioTests {
         await child.AssertExitCodeAsync(1)
     }
 
+    @Fact
+    public async func ConsoleCloseAfterTheCutoffCheckStillRemovesStartupTemp() Task {
+        using let dir = TestTempDirectory("stdio-late-close")
+        let data = WrapperArgumentTests.PrivateDataDirectory(dir)
+        using let child = StdioChild.Start([]string{"--data-dir", data, "--test-wrapper-fault=late-close"})
+        child.CloseInput()
+        await child.AssertExitAsync(0, "")
+        Assert.Empty(Directory.GetDirectories(data, "tmp-*"))
+    }
+
     @Theory
     @InlineData(200, 4700, 4699, true, true)
     @InlineData(200, 4700, 4700, true, false)

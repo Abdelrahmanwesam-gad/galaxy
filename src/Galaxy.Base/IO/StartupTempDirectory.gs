@@ -11,6 +11,7 @@ internal sealed class StartupTempDirectory : IDisposable {
     private let name string
     private let parent SafeFileHandle?
     private let entry SafeFileHandle
+    private let gate object = Object()
     private var disposed bool
 
     internal init(dataDirectory string) {
@@ -30,6 +31,11 @@ internal sealed class StartupTempDirectory : IDisposable {
     }
 
     public func Dispose() {
+        // The Close callback and the supervisor can both dispose; neither may return mid-cleanup.
+        lock gate { Remove() }
+    }
+
+    private func Remove() {
         if disposed { return }
         disposed = true
         if OperatingSystem.IsWindows() {
